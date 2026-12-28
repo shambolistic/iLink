@@ -5,12 +5,12 @@ namespace ILink;
 
 sealed partial class Viewer : Form, IMessageFilter
 {
-    static readonly Color bg=Color.FromArgb(12,17,27),bar=Color.FromArgb(20,28,43),ink=Color.FromArgb(235,241,252),sub=Color.FromArgb(160,178,202),mint=Color.FromArgb(103,233,202),blue=Color.FromArgb(134,190,255);
+    static readonly Color bg=Style.Ground,bar=Style.Ground,ink=Style.Ink,sub=Style.Secondary;
     readonly Mirror video=new();
     readonly Panel top=new(){BackColor=bar},canvas=new(){BackColor=Color.Black};
-    readonly Label status=new(){TextAlign=ContentAlignment.MiddleCenter,BackColor=bar,ForeColor=sub};
+    readonly SessionBar status=new(){BackColor=bar};
     readonly Card card=new();
-    readonly Button audio=new(),pair=new(),control=new(),pin=new(),full=new(),setup=new(),power=new();
+    readonly SoftButton audio=new(),pair=new(),control=new(),pin=new(),full=new(),setup=new(),power=new();
     readonly ToolTip hints=new();
     readonly System.Windows.Forms.Timer clock=new(){Interval=420};
     readonly HashSet<byte> pressed=[];
@@ -26,27 +26,27 @@ sealed partial class Viewer : Form, IMessageFilter
     readonly string diag=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"iLink","session.txt");
     [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
     public Viewer(EventWaitHandle wake){
-        Text="iLink   ·   iPhone viewer";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text="iLink";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=bg;ForeColor=ink;Font=new("Segoe UI",9);StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.None;
-        Controls.AddRange([card,canvas,top,status]);
+        Controls.AddRange([card,canvas,top,status,bezel]);
+        InitFrame();
         canvas.Resize+=(_,_)=>video.Refresh();
         canvas.Paint+=(_,_)=>video.Refresh();
-        void Add(Button b,string title,string hint,Action action){
-            b.Text=title;b.ForeColor=ink;b.BackColor=Color.FromArgb(31,43,63);
-            b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=Color.FromArgb(50,65,88);
-            b.FlatAppearance.MouseOverBackColor=Color.FromArgb(42,66,94);
-            b.Cursor=Cursors.Hand;b.TabStop=false;
+        void Add(SoftButton b,string title,string hint,Symbol icon,Action action){
+            b.Text=title;b.AccessibleName=title;b.AccessibleDescription=hint;b.ShowIcon(icon,b==control);
+            b.TabStop=false;
             hints.SetToolTip(b,hint);b.Click+=(_,_)=>{action();if(armed)canvas.Focus();};
             top.Controls.Add(b);
         }
-        Add(audio,"Sound on","Toggle iPhone audio",()=>{video.ToggleSound();UpdateUi();});
-        Add(pair,"Pairing","Show Bluetooth pairing steps or stop Bluetooth",BluetoothMenu);
-        Add(control,"Control","Start or release control  ·  F8",Arm);
-        Add(pin,"Pin","Keep iLink on top",()=>{TopMost=!TopMost;UpdateUi();});
-        Add(full,"Full","Toggle full screen  ·  F11",ToggleFull);
-        Add(setup,"Setup","Open the setup guide",()=>OpenGuide(true));
-        Add(power,"Stop","Stop or restart video and Bluetooth",()=>_=Power());
+        Add(audio,"Sound on","Toggle iPhone audio",Symbol.Sound,()=>{video.ToggleSound();UpdateUi();});
+        Add(pair,"Pairing","Show Bluetooth pairing steps or stop Bluetooth",Symbol.Bluetooth,BluetoothMenu);
+        Add(control,"Control","Start or release control  ·  F8",Symbol.Pointer,Arm);
+        Add(phone,"Phone view","Show only the phone  ·  F10  ·  Esc to return",Symbol.Phone,TogglePhone);
+        Add(pin,"Pin","Keep iLink on top",Symbol.Pin,()=>{TopMost=!TopMost;UpdateUi();});
+        Add(full,"Full","Toggle full screen  ·  F11",Symbol.Expand,ToggleFull);
+        Add(setup,"Setup","Open the setup guide",Symbol.Settings,()=>OpenGuide(true));
+        Add(power,"Stop","Stop or restart video and Bluetooth",Symbol.Stop,()=>_=Power());
         canvas.MouseDown+=(_,e)=>Pointer(e,1);
         canvas.MouseUp+=(_,e)=>Pointer(e,-1);
         canvas.MouseMove+=(_,e)=>Pointer(e,0);
@@ -56,7 +56,7 @@ sealed partial class Viewer : Form, IMessageFilter
         Resize+=(_,_)=>{if(WindowState==FormWindowState.Minimized)Release();Arrange();};
         DpiChanged+=(_,_)=>Arrange();
         Shown+=async (_,_)=>{
-            int yes=1;DwmSetWindowAttribute(Handle,20,ref yes,4);
+            int caption=ColorTranslator.ToWin32(bg);DwmSetWindowAttribute(Handle,35,ref caption,4);
             MinimumSize=new(Px(506),Px(515));
             var area=Screen.FromControl(this).WorkingArea;
             Size=new(Px(550),Math.Min(area.Height-24,Px(826)));CenterToScreen();
@@ -71,16 +71,20 @@ sealed partial class Viewer : Form, IMessageFilter
     void Arrange(){
         if(WindowState==FormWindowState.Minimized)return;
         var w=ClientSize.Width;var h=ClientSize.Height;
-        int t=fullscreen?0:Px(56),b=fullscreen?0:Px(35);
-        top.Visible=status.Visible=!fullscreen && guide==null;
+        bool bare=fullscreen||phoneOnly;
+        int t=bare?0:Px(56),b=bare?0:Px(35);
+        top.Visible=status.Visible=!bare && guide==null;
         top.SetBounds(0,0,w,t);status.SetBounds(0,h-b,w,b);
-        canvas.SetBounds(0,t,w,Math.Max(1,h-t-b));card.Bounds=canvas.Bounds;
-        var all=new[]{audio,pair,control,pin,full,setup,power};int[] ws=[77,83,77,43,44,57,55];
-        int x=Px(12),span=w-2*x-6*Px(5);
-        for(int i=0;i<all.Length;i++){
-            int width=span*ws[i]/436;
-            all[i].SetBounds(x,Px(11),width,Px(34));x+=width+Px(5);
+        ArrangeDisplay(new Rectangle(0,t,w,Math.Max(1,h-t-b)));
+        if(bare)return;
+        // Keep the targets compact even on a wide, unfolded display.
+        int x=Px(14),side=Px(38),gap=Px(6);
+        void Place(SoftButton button,int width){
+            button.SetBounds(x,(t-side)/2,width,side);x+=width+gap;
         }
+        Place(audio,side);Place(pair,side);Place(control,Px(110));
+        x=Math.Max(x,w-Px(14)-5*side-4*gap);
+        Place(phone,side);Place(pin,side);Place(full,side);Place(setup,side);Place(power,side);
     }
     async Task Power(){
         if(busy||closing)return;
@@ -114,7 +118,7 @@ sealed partial class Viewer : Form, IMessageFilter
     }
     void BluetoothMenu(){
         Release();
-        var menu=new ContextMenuStrip();
+        var menu=new ViewerMenu();
         menu.Items.Add("Pair mouse and keyboard",null,(_,_)=>MessageBox.Show(this,
             $"On the iPhone turn on Settings → Accessibility → Touch → AssistiveTouch. In Settings → Bluetooth look for {hid?.Radio??Environment.MachineName} under My Devices or Other Devices. You can also check AssistiveTouch → Devices → Bluetooth Devices. Confirm matching pairing prompts on both devices.\n\nOnce video is live and the mouse and keyboard connect, click the phone image to control it. Your first click also taps the phone. F8 toggles control. Losing focus releases control. Press F11 for full screen.",
             "iLink   ·   Bluetooth setup"));
@@ -131,8 +135,10 @@ sealed partial class Viewer : Form, IMessageFilter
             try{await StopBt();await Task.Delay(800);if(!closing)await StartBt(battery);}
             finally{busy=false;if(!closing)pair.Enabled=true;}
         });
-        Retry("Restart pairing • input only",false);
-        Retry("Restart pairing • include battery",true);
+        menu.Items.Add(new ToolStripSeparator());
+        Retry("Restart pairing without battery",false);
+        Retry("Restart pairing with battery",true);
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(hid==null?"Start Bluetooth":"Stop Bluetooth",null,async (_,_)=>{
             if(hid!=null)await StopBt();else await StartBt();UpdateUi();
         });
@@ -145,9 +151,12 @@ sealed partial class Viewer : Form, IMessageFilter
             video.Tick();
             if(inTray&&!video.Live){QuitViewer();return;}
             if(armed&&(!video.Live||hid?.Ready!=true||generation!=hid.SessionGeneration))Release();
-            if(video.Frame!=lastFrame){
-                Release();lastFrame=video.Frame;
+            var current=video.Live?video.Frame:Size.Empty;
+            if(current!=lastFrame){
+                Release();lastFrame=current;
+                if(current.IsEmpty&&phoneOnly)SwitchFrame(false);
                 if(video.Live&&guide==null&&!fullscreen&&WindowState==FormWindowState.Normal)Fit();
+                Arrange();
             }
             if(!video.Live && fullscreen)ToggleFull();
             UpdateUi();
@@ -158,11 +167,15 @@ sealed partial class Viewer : Form, IMessageFilter
     }
     void Fit(){
         var area=Screen.FromControl(this).WorkingArea;
-        var ratio=lastFrame.Width/(double)Math.Max(1,lastFrame.Height);
-        var maxH=Math.Min(Px(910),area.Height-Px(156));
-        int w=Math.Clamp((int)(maxH*ratio),Px(500),Math.Max(Px(500),area.Width-Px(48)));
+        if(lastFrame.IsEmpty)return;
+        int bars=phoneOnly?0:Px(56)+Px(35);
+        int border=phoneOnly?0:SizeFromClientSize(Size.Empty).Height;
+        int maxH=Math.Max(1,Math.Min(Px(910),area.Height-border-bars-2*Px(23)-Px(14)));
+        int maxW=Math.Max(1,area.Width-2*Px(26)-Px(38));
+        var fit=HidReports.FitVideo(new Rectangle(0,0,maxW,maxH),lastFrame);
         var center=Left+Width/2;
-        ClientSize=new(w,Math.Min(maxH,(int)(w/ratio))+Px(91));
+        int width=fit.Width+2*Px(26);
+        ClientSize=new(phoneOnly?width:Math.Max(Px(500),width),fit.Height+2*Px(23)+bars);
         Left=Math.Clamp(center-Width/2,area.Left,Math.Max(area.Left,area.Right-Width));
         Top=Math.Clamp(Top,area.Top,Math.Max(area.Top,area.Bottom-Height));
     }
@@ -170,22 +183,38 @@ sealed partial class Viewer : Form, IMessageFilter
         UpdateGuide();
         bool connected=hid?.Ready==true,adv=hid?.Running==true;
         var bt=connected?"Paired":pairing!=null?"Listening":adv?"Pairing":hid!=null?"Starting":"BT off";
-        pair.Text=bt;pair.ForeColor=connected?mint:blue;
-        audio.Text=video.Muted?"Muted":"Sound on";
-        power.Text=video.Enabled?"Stop":"Start";
-        power.ForeColor=video.Enabled?Color.FromArgb(255,167,156):mint;
+        pair.AccessibleName="Bluetooth, "+bt;pair.Text=bt;pair.ForeColor=connected?Style.Green:Style.Blue;
+        pair.BackColor=connected?Color.FromArgb(220,245,230):Color.White;
+        audio.AccessibleName=audio.Text=video.Muted?"Muted":"Sound on";
+        audio.ShowIcon(video.Muted?Symbol.Silent:Symbol.Sound);
+        audio.ForeColor=video.Muted?sub:ink;
+        power.AccessibleName=power.Text=video.Enabled?"Stop":"Start";
+        power.ShowIcon(video.Enabled?Symbol.Stop:Symbol.Start);
+        power.ForeColor=video.Enabled?Style.Red:Style.Green;
         control.Enabled=video.Live&&connected;
-        control.Text=armed?"Release":"Control";control.ForeColor=armed?mint:ink;
-        pin.ForeColor=TopMost?mint:ink;full.Enabled=video.Live;
+        control.AccessibleName=control.Text=armed?"Release":"Control";control.ForeColor=armed?Color.White:ink;
+        control.BackColor=armed?Style.Blue:Color.White;
+        pin.ForeColor=TopMost?Style.Blue:ink;pin.BackColor=TopMost?Style.Tint:Color.White;
+        phone.Enabled=full.Enabled=video.Live;
+        if(!video.Live&&!lastFrame.IsEmpty){
+            lastFrame=Size.Empty;
+            if(phoneOnly)SwitchFrame(false);
+            Arrange();
+        }
         if(card.Visible==video.Live){card.Visible=!video.Live;if(video.Live)video.Refresh();}
         var usb=video.Wired?"USB capture ready":video.Cable?"USB data only":"No cable";
         var state=video.Ready?"AirPlay ready":video.Enabled?"Starting video":"Stopped";
         var err=appError!=""?appError:video.Error!=""?video.Error:btError;
-        var title=err!=""?err:!video.Enabled?"Session stopped":video.Ready?"Mirror your iPhone":"Starting iLink";
+        var videoError=appError!=""?appError:video.Error;
+        var title=videoError!=""?videoError:!video.Enabled?"Session stopped":video.Ready?"Mirror your iPhone":"Starting iLink";
         var radio=hid?.Radio??Environment.MachineName;
-        card.Set(title,video.Enabled,video.Ready,connected,adv,usb,radio);
-        status.Text=video.Live?$"{(video.StreamingUsb?"USB":"AirPlay")}    •    {video.Frame.Width} × {video.Frame.Height}    •    {video.Fps:0} fps    •    {(armed?"Control active   F8 to release":connected?"Click the phone to control":viewOnly&&hid==null?"View only":adv?(pairing!=null?"Tap ":"Pair with ")+radio:bt)}"
-            :$"{state}     •     {usb}     •     {bt}";
+        card.Set(title,video.Enabled,video.Ready,connected,adv,usb,radio,videoError);
+        var hint=armed?"F8 to release control":connected?"Click the screen to control":viewOnly&&hid==null?"View only":
+            adv?(pairing!=null?"Tap ":"Pair with ")+radio:bt;
+        if(video.Live)
+            status.UpdateState(video.StreamingUsb?"USB":"AirPlay",$"{video.Frame.Width} × {video.Frame.Height}    ·    {video.Fps:0} fps",hint,true);
+        else
+            status.UpdateState(state,video.Cable?usb:"",connected?"Bluetooth connected":adv?"Bluetooth pairing":bt,video.Ready);
         try{
             Directory.CreateDirectory(Path.GetDirectoryName(diag)!);
             File.WriteAllText(diag,$"{DateTime.UtcNow:O}  {status.Text}  tray={inTray} muted={video.Muted} Bluetooth={adv} paired={connected} {hid?.Diagnostics} frames={video.Frames} audioPackets={video.Samples} {err}");
@@ -193,6 +222,7 @@ sealed partial class Viewer : Form, IMessageFilter
     }
     void ToggleFull(){
         if(!video.Live&&!fullscreen)return;
+        if(phoneOnly)SwitchFrame(false);
         Release();fullscreen=!fullscreen;
         if(fullscreen){
             normal=WindowState==FormWindowState.Normal?Bounds:RestoreBounds;previous=WindowState;
@@ -245,6 +275,10 @@ sealed partial class Viewer : Form, IMessageFilter
         var key=(Keys)m.WParam.ToInt32();
         bool down=m.Msg is 0x100 or 0x104;
         var data=(long)m.LParam;
+        if((key==Keys.F10&&!fullscreen&&video.Live)||(key==Keys.Escape&&phoneOnly)){
+            if(down&&(data&(1L<<30))==0)TogglePhone();
+            return true;
+        }
         if(key is Keys.F8 or Keys.F11 || (key==Keys.Escape&&fullscreen)){
             if(down&&(data&(1L<<30))==0){if(key==Keys.F8)Arm();else ToggleFull();}
             return true;
@@ -271,12 +305,12 @@ sealed partial class Viewer : Form, IMessageFilter
 
 
     sealed class Card:Control{
-        string title="",cable="",radio="";
+        string title="",cable="",radio="",error="";
         bool enabled,ready,paired,adv;
         public Card(){DoubleBuffered=true;BackColor=bg;}
-        public void Set(string t,bool en,bool r,bool p,bool a,string u,string name){
-            if((title,enabled,ready,paired,adv,cable)==(t,en,r,p,a,u)&&radio==name)return;
-            radio=name;
+        public void Set(string t,bool en,bool r,bool p,bool a,string u,string name,string problem){
+            if((title,enabled,ready,paired,adv,cable)==(t,en,r,p,a,u)&&radio==name&&error==problem)return;
+            radio=name;error=problem;
             (title,enabled,ready,paired,adv,cable)=(t,en,r,p,a,u);
             AccessibleName=t+". Control Centre, Screen Mirroring, iLink. Pair in AssistiveTouch, Devices, Bluetooth Devices, "+radio;
             Invalidate();
@@ -292,37 +326,50 @@ sealed partial class Viewer : Form, IMessageFilter
                 using var brush=new SolidBrush(color);
                 g.DrawString(text,font,brush,new RectangleF(x,y,width,height),middle?center:left);
             }
-            int row=Math.Min(452,w-38),a=(w-row)/2;
-            int y=Math.Max(6,(h-510)/2);
-            if(h>495){
-                using var halo=new SolidBrush(Color.FromArgb(22,126,182,255));
-                g.FillEllipse(halo,cx-49,y,98,98);
-                using var pen=new Pen(mint,3.5f){StartCap=LineCap.Round,EndCap=LineCap.Round};
-                g.DrawRoundedRectangle(pen,new Rectangle(cx-19,y+17,38,64),new Size(8,8));
-                g.DrawLine(pen,cx-5,y+24,cx+5,y+24);
-                g.DrawLine(pen,cx-5,y+74,cx+5,y+74);
-                using var accent=new Pen(blue,3.5f){LineJoin=LineJoin.Round};
-                g.DrawLines(accent,new Point[]{new(cx-10,y+54),new(cx,y+44),new(cx+10,y+54)});
-                y+=108;
+            int row=Math.Min(432,w-44),a=(w-row)/2;
+            bool compact=h<455;
+            int hero=h<380?0:compact?54:88;
+            bool steps=enabled&&error=="";
+            int block=steps?(compact?286:370):180;
+            int y=Math.Max(0,(h-block-hero)/2);
+            if(hero>0){
+                Style.Hero(g,error!=""?Symbol.Info:Symbol.Screens,cx-hero/2,y,hero);
+                y+=hero+(compact?6:15);
             }
-            TextAt(title,title.Length>32?17:26,ink,12,y,w-24,53,true);
-            y+=51;
-            TextAt(enabled?(ready?"Use the same local network as this PC.":"Waiting for the local receiver…"):"Click Start to open the receiver again.",15,sub,8,y,w-16,24);
-            if(!enabled)return;
-            y+=45;
-            void Step(int index,string label,string body,Color color){
-                using var fill=new SolidBrush(bar);
-                g.FillRoundedRectangle(fill,new Rectangle(a,y,row,110),new Size(13,13));
-                using var dot=new SolidBrush(Color.FromArgb(30,color));
-                g.FillEllipse(dot,a+17,y+18,32,32);
-                TextAt(index.ToString(),16,color,a+17,y+17,32,32,true);
-                TextAt(label,17,ink,a+64,y+11,row-75,32,true,false);
-                TextAt(body,14,sub,a+64,y+40,row-79,60,false,false); y+=121;
+            TextAt(error!=""?"Connection issue":title,compact?23:28,ink,8,y,w-16,40,true);
+            y+=42;
+            if(error!=""){
+                TextAt(error,15,sub,a,y,row,120);return;
             }
-            Step(1,"Share the screen","Swipe down from the top right. Tap Screen Mirroring, then choose iLink.",blue);
-            Step(2,paired?"Mouse and keyboard paired":adv?"Pair mouse and keyboard":"Bluetooth control",paired?"Click the phone image to start control. Press F8 to release.":adv?
-                $"Turn on AssistiveTouch in Accessibility → Touch. In Settings → Bluetooth choose {radio}.":"Use the Bluetooth menu above to start pairing.",mint);
-            TextAt(cable=="USB data only"?"Cable detected. This PC needs a compatible driver for wired video.":"F8   Control     ·     F11   Full screen",13,sub,a,y,row,44);
+            TextAt(enabled?(ready?"Connect your iPhone and PC to the same network.":"Waiting for the local receiver…"):"Select Start in the toolbar to reconnect.",15,sub,8,y,w-16,24);
+            if(!steps)return;
+            y+=compact?36:50;
+            int rh=compact?87:103;
+            Style.Round(g,Style.Line,new(a,y+1,row,rh*2),19);
+            Style.Round(g,Color.White,new(a,y,row,rh*2),19);
+            using var separator=new Pen(Style.Line,1);
+            g.DrawLine(separator,a+68,y+rh,a+row-16,y+rh);
+            void Step(Symbol icon,string label,string body,Color tint){
+                int baseline=y+(rh-76)/2;
+                Style.Round(g,Color.FromArgb(24,tint),new(a+16,baseline+7,38,38),12);
+                Style.Glyph(g,icon,tint,a+23,baseline+14,24);
+                TextAt(label,16,ink,a+67,baseline,row-78,27,true,false);
+                TextAt(body,14,sub,a+67,baseline+26,row-83,54,false,false);
+                y+=rh;
+            }
+            Step(Symbol.Screens,"Share your screen","Open Control Centre on your iPhone. Tap Screen Mirroring, then choose iLink.",Style.Blue);
+            Step(paired?Symbol.Check:Symbol.Keyboard,paired?"Mouse and keyboard connected":adv?"Pair your mouse and keyboard":"Mouse and keyboard",paired?"Click the mirrored screen to take control. Press F8 to release.":adv?
+                $"Turn on AssistiveTouch, then choose {radio} in Bluetooth settings.":"Select Bluetooth in the toolbar to set up control.",paired?Style.Green:Color.FromArgb(108,79,211));
+            if(cable=="USB data only")TextAt("A compatible driver is required for wired video.",13,sub,a,y,row,42);
+            else if(!compact){
+                int keyY=y+26;
+                void Shortcut(int x,string key,string text,int width){
+                    Style.Round(g,Color.White,new(x,keyY,36,23),6);
+                    TextAt(key,12,sub,x,keyY,36,23,true);
+                    TextAt(text,13,sub,x+42,keyY,width,23,false,false);
+                }
+                Shortcut(cx-117,"F8","Control",65);Shortcut(cx-4,"F11","Full screen",86);
+            }
         }
     }
 }

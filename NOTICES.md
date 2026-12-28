@@ -1,8 +1,8 @@
-# iLink 0.2.0 • component credits and source
+# iLink 0.2.2 • component credits and source
 
 Copyright © 2026 shambolistic for original iLink contributions. iLink is distributed under [GPL-3.0-only](LICENSE). The Windows viewer, setup guide, installer and integration code are part of iLink. Upstream components retain their own licences and credits.
 
-The [v0.2.0 release](https://github.com/shambolistic/iLink/releases/tag/v0.2.0) includes the matching iLink source archive. A copy is installed under `Source`. The build scripts fetch the pinned native runtime and copy the selected binaries unchanged. The following source locations and build files accompany the release.
+The [v0.2.2 release](https://github.com/shambolistic/iLink/releases/tag/v0.2.2) includes the matching iLink source archive. A copy is installed under `Source`. The build scripts fetch the pinned native runtime and copy the selected binaries unchanged. The following source locations and build files accompany the release.
 
 ## Input and viewer
 

@@ -3,7 +3,7 @@ namespace ILink;
 sealed partial class Viewer
 {
     readonly NotifyIcon tray=new();
-    readonly ContextMenuStrip trayMenu=new();
+    readonly ViewerMenu trayMenu=new();
     RegisteredWaitHandle? wakeListener;
     bool inTray,quitRequested,restoreSound,tipShown;
 
@@ -12,7 +12,7 @@ sealed partial class Viewer
         tray.Text="iLink • iPhone screen sharing is active";
         trayMenu.Items.Add("Open iLink",null,(_,_)=>RestoreViewer());
         trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("Stop sharing and quit",null,(_,_)=>QuitViewer());
+        trayMenu.Items.Add("Stop sharing and quit",null,(_,_)=>QuitViewer()).ForeColor=Style.Red;
         tray.ContextMenuStrip=trayMenu;
         tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left)RestoreViewer();};
         tray.BalloonTipClicked+=(_,_)=>RestoreViewer();
@@ -28,6 +28,7 @@ sealed partial class Viewer
         Release();
         pairing?.Cancel();
         if(fullscreen)ToggleFull();
+        if(phoneOnly)SwitchFrame(false);
         restoreSound=!video.Muted;
         if(restoreSound)video.ToggleSound();
         if(!video.Muted){

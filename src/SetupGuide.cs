@@ -3,15 +3,34 @@ namespace ILink;
 // All controls are local to this panel. No phone input is forwarded during setup.
 internal sealed class SetupGuide : Panel
 {
-    static readonly Color Ground=Color.FromArgb(12,17,27), Surface=Color.FromArgb(22,32,49),
-        Accent=Color.FromArgb(117,226,205), Light=Color.FromArgb(238,244,255),
-        Soft=Color.FromArgb(177,196,220), Blue=Color.FromArgb(145,196,255);
-    readonly Label counter=TextBlock(10,true), brand=TextBlock(10,true), heading=TextBlock(20,true), intro=TextBlock(10),
-        status=TextBlock(11,true), detail=TextBlock(10), note=TextBlock(10);
-    readonly Panel[] line=[new(),new(),new()];
-    readonly Panel box=new(){BackColor=Surface};
-    internal readonly Button Next=ActionButton(true), Other=ActionButton(false),
-        Help=ActionButton(false), Back=ActionButton(false);
+    readonly Label heading=TextBlock(20,true), intro=TextBlock(10.5f),
+        status=TextBlock(11,true), detail=TextBlock(10), note=TextBlock(9.5f);
+    readonly Illustration art=new();
+    readonly Group box=new();
+    internal readonly SoftButton Next=new(){Primary=true,BackColor=Style.Blue,ForeColor=Color.White},
+        Other=new(), Help=new(){Link=true,ForeColor=Style.Blue}, Back=new();
+    sealed class Illustration:Control{
+        internal int Step;
+        public Illustration(){DoubleBuffered=true;ResizeRedraw=true;}
+        protected override void OnPaint(PaintEventArgs e){
+            Style.Hero(e.Graphics,Step switch{0=>Symbol.Phone,1=>Symbol.Screens,_=>Symbol.Keyboard},
+                       (Width-Height)/2,0,Height);
+        }
+    }
+    sealed class Group:Panel{
+        internal bool Success;
+        public Group(){DoubleBuffered=true;BackColor=Color.White;ResizeRedraw=true;}
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(Style.Ground);
+            float k=DeviceDpi/96f;
+            Style.Round(g,Color.White,ClientRectangle,18*k);
+            var c=Success?Style.Green:Style.Blue;
+            Style.Round(g,Color.FromArgb(26,c),new(17*k,16*k,32*k,32*k),16*k);
+            Style.Glyph(g,Success?Symbol.Check:Symbol.Info,c,23*k,22*k,20*k);
+        }
+    }
     int page=-1;
     internal int Page=>page;
     internal bool Pending;
@@ -22,29 +41,20 @@ internal sealed class SetupGuide : Panel
     internal string Problem="";
     internal bool Returning;
     public SetupGuide(){
-        BackColor=Ground;DoubleBuffered=true;AutoScroll=true;TabStop=false;
-        Controls.AddRange([brand,counter,heading,intro,box,note,Help,Back,Other,Next,..line]);
+        BackColor=Style.Ground;DoubleBuffered=true;ResizeRedraw=true;AutoScroll=true;TabStop=false;
+        Controls.AddRange([art,heading,intro,box,note,Help,Back,Other,Next]);
         box.Controls.AddRange([status,detail]);
-        counter.TextAlign=ContentAlignment.MiddleRight;counter.ForeColor=Soft;
-        brand.ForeColor=Blue;intro.ForeColor=note.ForeColor=detail.ForeColor=Soft;
-        Help.ForeColor=Blue;Help.BackColor=Ground;
+        heading.TextAlign=intro.TextAlign=note.TextAlign=ContentAlignment.MiddleCenter;
+        intro.ForeColor=note.ForeColor=detail.ForeColor=Style.Secondary;
         Next.TabIndex=0;Other.TabIndex=1;Help.TabIndex=2;Back.TabIndex=3;
         Go(0);
     }
-    static Label TextBlock(int size,bool bold=false)=>new(){
-        ForeColor=Light,Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular),
+    static Label TextBlock(float size,bool bold=false)=>new(){
+        ForeColor=Style.Ink,Font=new Font(bold?"Segoe UI Semibold":"Segoe UI",size),
         AutoSize=false,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft};
-    static Button ActionButton(bool main){
-        var b=new Button {FlatStyle=FlatStyle.Flat,BackColor=main?Accent:Surface,ForeColor=main?Ground:Light,
-            Cursor=Cursors.Hand,Font=new Font("Segoe UI",9.5f,FontStyle.Bold),UseMnemonic=false};
-        b.FlatAppearance.BorderSize=0;
-        b.FlatAppearance.MouseOverBackColor=main?Color.FromArgb(157,242,221):Color.FromArgb(39,57,83);
-        return b;
-    }
     internal void Go(int step){
-        page=step; AutoScrollPosition=Point.Empty;
-        brand.Text="iLink    /    SETUP";counter.Text=(step+1)+"  OF  3";
-        for(int i=0;i<3;i++)line[i].BackColor=i<=step?Accent:Color.FromArgb(42,57,76);
+        page=step;AutoScrollPosition=Point.Empty;
+        art.Step=step;art.Invalidate();Invalidate();AccessibleName=$"iLink setup, step {step+1} of 3";
         heading.Text=step switch{0=>"Connect your iPhone",1=>"Share your screen",_=>"Mouse and keyboard"};
         Render(false,false,false,false,"",false);
     }
@@ -58,13 +68,13 @@ internal sealed class SetupGuide : Panel
         Help.Visible=true; Help.Enabled=!Pending;
         switch(page){
         case 0:
-            intro.Text="Use a trusted home network. Connect the iPhone to Wi-Fi on the same network as this PC. Ethernet is fine for the PC.";
+            intro.Text="Connect your iPhone to Wi-Fi on the same network as this PC. Your PC can also use Ethernet.";
             status.Text=!Checked?"Checking this PC…":!Media?"Windows media support is missing":
                 !Online?"Connect to your home network":
-                ControlAvailable?"Ready for screen and control":"Screen viewing is available";
-            detail.Text=Media?Network+"\n\n"+Bluetooth:
+                ControlAvailable?"Ready to mirror and control":"Screen viewing is available";
+            detail.Text=Media?Network+"\n"+Bluetooth:
                 "Install the Media Feature Pack in Windows Optional features, then restart Windows and open iLink again.";
-            note.Text="When started, iLink is visible on your local network. Anyone on that network can request mirroring without a PIN. Only allow Windows Firewall access on private networks.";
+            note.Text="Anyone on this network can request mirroring without a PIN. Only allow iLink through Windows Firewall on trusted private networks.";
             Help.Text=Media?"Run checks again":"Open Optional features";
             Next.Text=live?"Continue":ready?"Show instructions":"Start receiver";
             Next.Enabled=!Pending && Checked && Media && (Online||live);
@@ -97,7 +107,7 @@ internal sealed class SetupGuide : Panel
             Next.Enabled=!Pending; ok=live&&paired;
             break;
         }
-        status.ForeColor=ok?Accent:Blue;
+        if(box.Success!=ok){box.Success=ok;box.Invalidate();}
         ResumeLayout(false);Arrange();
     }
     protected override void OnResize(EventArgs e){base.OnResize(e);if(page>=0)Arrange();}
@@ -107,29 +117,41 @@ internal sealed class SetupGuide : Panel
         arranging=true;
         try{
             int D(int n)=>(int)Math.Round(n*DeviceDpi/96.0);
-            int w=Math.Min(ClientSize.Width-D(54),D(518)),x=(ClientSize.Width-w)/2;
+            int w=Math.Min(ClientSize.Width-D(58),D(456)),x=(ClientSize.Width-w)/2;
             if(w<D(300))return;
             int H(Label s,int width)=>TextRenderer.MeasureText(s.Text,s.Font,new Size(width,0),
                 TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+D(6);
-            int inside=w-D(40),sh=H(status,inside),dh=H(detail,inside);
-            int title=H(heading,w),ih=H(intro,w),nh=H(note,w),bh=sh+dh+D(42);
-            int height=D(197)+title+ih+nh+bh;
-            AutoScrollMinSize=new Size(0,height+D(46));
-            int y=Math.Max(D(18),(ClientSize.Height-height)/2)+AutoScrollPosition.Y;
-            brand.SetBounds(x,y,w-D(90),D(24));counter.SetBounds(x+w-D(90),y,D(90),D(24)); y+=D(38);
-            int third=(w-D(12))/3;
-            for(int i=0;i<3;i++)line[i].SetBounds(x+i*(third+D(6)),y,third,D(4));
-            y+=D(23);
-            heading.SetBounds(x,y,w,title); y+=title+D(5);
-            intro.SetBounds(x,y,w,ih); y+=ih+D(16);
+            int inside=w-D(80),sh=H(status,inside),dh=H(detail,inside);
+            int title=H(heading,w),ih=H(intro,w),nh=H(note,w),bh=sh+dh+D(37);
+            int help=Help.Visible?D(48):D(20);
+            int baseline=title+ih+nh+bh+help+D(146);
+            int icon=Math.Clamp(ClientSize.Height-baseline-D(36),D(48),D(86));
+            int height=baseline+icon;
+            AutoScrollMinSize=new Size(0,height+D(24));
+            int y=Math.Max(D(12),(ClientSize.Height-height)/2)+AutoScrollPosition.Y;
+            art.SetBounds(x,y,w,icon);y+=icon+D(12);
+            heading.SetBounds(x,y,w,title);y+=title+D(4);
+            intro.SetBounds(x,y,w,ih);y+=ih+D(21);
             box.SetBounds(x,y,w,bh);
-            status.SetBounds(D(20),D(15),inside,sh);detail.SetBounds(D(20),D(23)+sh,inside,dh);
-            y+=bh+D(14);
-            note.SetBounds(x,y,w,nh);y+=nh+D(9);
-            Help.SetBounds(x,y,w,D(35));y+=D(50);
-            Back.SetBounds(x,y,D(84),D(42));
-            Next.SetBounds(x+w-D(174),y,D(174),D(42));
-            Other.SetBounds(Next.Left-D(120),y,D(110),D(42));
+            status.SetBounds(D(60),D(15),inside,sh);detail.SetBounds(D(60),D(19)+sh,inside,dh);
+            y+=bh+D(16);
+            note.SetBounds(x,y,w,nh);y+=nh+D(3);
+            Help.SetBounds(x,y,w,D(35));y+=help;
+            int gap=D(9),left=x;
+            int side=Math.Min(D(108),(w-D(179))/2);
+            if(Back.Visible){Back.SetBounds(left,y,side,D(43));left+=side+gap;}else Back.Bounds=Rectangle.Empty;
+            if(Other.Visible){Other.SetBounds(left,y,side,D(43));left+=side+gap;}else Other.Bounds=Rectangle.Empty;
+            Next.SetBounds(left,y,x+w-left,D(43));
         }finally{arranging=false;}
+    }
+    protected override void OnPaint(PaintEventArgs e){
+        base.OnPaint(e);
+        var g=e.Graphics;
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float k=DeviceDpi/96f;
+        for(int i=0;i<3;i++){
+            float x=ClientSize.Width/2f+(i-1)*15*k;
+            Style.Round(g,i==page?Style.Blue:Color.FromArgb(195,197,206),new(x-3.5f*k,Next.Bottom+21*k,7*k,7*k),3.5f*k);
+        }
     }
 }
