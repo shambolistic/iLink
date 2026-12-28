@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+.vs/
+.dist/
+app/
+release/
+vendor.zip
+*.user
+*.pdb
+*.log
+__pycache__/
+radio-test.txt
+selftest.txt
