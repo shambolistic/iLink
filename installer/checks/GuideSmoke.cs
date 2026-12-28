@@ -29,7 +29,7 @@ sealed partial class Viewer
         foreach(int width in new[]{490,534,1150}){
             v.ClientSize=new Size(width,width==490?476:655);
             v.Arrange();
-            if(v.control.Right>v.phone.Left||v.power.Right>v.ClientSize.Width)throw new Exception("Toolbar overflow");
+            if(v.share.Right>v.phone.Left||v.power.Right>v.ClientSize.Width)throw new Exception("Toolbar overflow");
             if(preview!=null){
                 Directory.CreateDirectory(preview);
                 using var bmp=new Bitmap(v.ClientSize.Width,v.ClientSize.Height);

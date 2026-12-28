@@ -7,7 +7,10 @@ static class SetupChecks {
     }
     [STAThread] static void Main(string[] args){
         ApplicationConfiguration.Initialize();
+        if(args.Contains("--browser-test")){Task.Run(()=>ShareChecks.Run(true)).GetAwaiter().GetResult();return;}
+        Task.Run(()=>ShareChecks.Run(false)).GetAwaiter().GetResult();
         Viewer.CheckOnboarding(args.Length==1?args[0]:null);
+        if(args.Length==1)ShareChecks.Window(args[0]);
         foreach(int width in new[]{534,492,770}){
             using var g=new SetupGuide{Size=new Size(width,width==492?465:655),Pending=false,Returning=false};
             // Render only the panel, using fictional device data.

@@ -25,6 +25,7 @@ sealed partial class Viewer
     }
 
     void HideInTray(){
+        sharing?.Close();
         Release();
         pairing?.Cancel();
         if(fullscreen)ToggleFull();

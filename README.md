@@ -1,6 +1,6 @@
 ![iLink — Mirror and control your iPhone on Windows](https://repository-images.githubusercontent.com/1514440319/d0c817e8-66ee-4444-bbd8-9831a05590ac)
 
-https://github.com/user-attachments/assets/38891d7e-db14-47d6-be0f-f2f735a4f1ba
+https://github.com/user-attachments/assets/2acd7b0b-bd40-4861-8af2-70dd6781b990
 
 # iLink
 
@@ -9,6 +9,12 @@ https://github.com/user-attachments/assets/38891d7e-db14-47d6-be0f-f2f735a4f1ba
 [**Download iLink for Windows x64**](https://github.com/shambolistic/iLink/releases/latest/download/iLink-Setup-x64.exe) · [Release notes and checksums](https://github.com/shambolistic/iLink/releases) · [Report an issue](https://github.com/shambolistic/iLink/issues)
 
 iLink is free and open source. AirPlay carries the picture and sound over your local network. Choose **View only** to start watching, or pair over Bluetooth to take control. No cable, Mac or extra iPhone app is needed.
+
+## New in 0.3.0
+
+**Drag a file onto iLink.** Scan the QR code with your iPhone camera, open the link in Safari and tap **Download**. Keep that tab open and drop more files without scanning again for the rest of the 20-minute session.
+
+**Paste straight into an iPhone app.** Copy text on Windows, click a text field on the mirrored phone and press **Ctrl+V**. iLink types it over Bluetooth. You can skip the QR code and Safari for this.
 
 ## From pocket screen to full display
 
@@ -24,7 +30,7 @@ iLink is free and open source. AirPlay carries the picture and sound over your l
 <details>
 <summary>Watch the vertical demo</summary>
 
-https://github.com/user-attachments/assets/341760d0-210a-4c41-a397-811424274878
+https://github.com/user-attachments/assets/e71358a3-d83c-43a0-a1e3-0ce73eca1875
 
 </details>
 
@@ -38,12 +44,23 @@ https://github.com/user-attachments/assets/341760d0-210a-4c41-a397-811424274878
   <img src="docs/control.png" width="32%" alt="iLink showing the Bluetooth pairing steps">
 </p>
 
-1. **Install on the PC.** Run `iLink-Setup-x64.exe` and open iLink. The installer includes the desktop runtime and wireless receiver. You can use the Start menu or the optional desktop shortcut.
+1. **Install on the PC.** Run `iLink-Setup-x64.exe` and open iLink. The installer includes the required .NET runtimes and wireless receiver. You can use the Start menu or the optional desktop shortcut.
 2. **Check your network.** Connect the iPhone to Wi-Fi on the same trusted network as the PC. The PC can use Ethernet. Choose **Start receiver**. If Windows asks about firewall access, allow the receiver on private networks only.
 3. **Share the screen.** On the iPhone, open Control Centre → Screen Mirroring → **iLink**. When the picture connects, choose **View only** or **Set up control**.
 4. **Pair for control.** Enable Settings → Accessibility → Touch → AssistiveTouch. In Settings → Bluetooth select the exact name shown in iLink. It may differ from the PC name. Confirm matching pairing prompts on both devices and select **Open viewer**.
 
 Use the **Setup** gear in the toolbar to repeat these steps. To hide the floating AssistiveTouch menu while a pointer is connected, turn off **Always Show Menu** in AssistiveTouch settings.
+
+## Share files and text
+
+Open **Share** beside **Control** in the viewer, or drop files onto iLink to start a session. Both devices need to be on the same trusted network. File transfers work without Bluetooth and use Safari on the iPhone.
+
+- **Windows to iPhone** — Drop up to 20 local files at a time. Leave the originals in place until the downloads finish.
+- **iPhone to Windows** — Tap **Choose a photo or file** in Safari, then **Save as** in iLink. Send one file at a time, up to 256 MB each.
+- **Text in either direction** — Use Share for emoji, line breaks or longer messages up to 64 KB. Choose when to send and copy the text. Neither clipboard is monitored in the background.
+- **Quick paste with Ctrl+V** — With Bluetooth control active, paste up to 512 printable ASCII characters on one line using a US English hardware keyboard layout. Press **Esc** to cancel. This leaves the iPhone clipboard unchanged.
+
+> **Use a trusted private network only.** Share uses unencrypted local HTTP. Avoid sensitive files and text. Keep the QR code private. The first device to connect with the code gets access for the session. Closing Share revokes access and discards unsaved transfers. If Windows prompts for network access, allow private networks only.
 
 ## Everyday use
 
@@ -51,6 +68,8 @@ Use the **Setup** gear in the toolbar to repeat these steps. To hide the floatin
 | --- | --- |
 | Click the live picture | Take control and tap with the first click |
 | Drag or scroll | Swipe or scroll on the phone |
+| Drop files onto iLink | Open Share for a local transfer |
+| Ctrl+V with control active | Type copied Windows text into the selected iPhone field |
 | F8 | Take or release control without tapping |
 | F10 or the phone icon | Switch between the window and Phone view |
 | F11 | Enter or leave full screen |
@@ -85,7 +104,7 @@ dotnet run --project installer/checks -c Release
 ./installer/build.ps1
 ```
 
-The installer, source archive and checksums are written to `release`. For a development build that uses your installed .NET 10 Desktop Runtime, run `./build.ps1` and open `app/iLink.exe`.
+The installer, source archive and checksums are written to `release`. For a development build that uses the installed .NET 10 Desktop and ASP.NET Core runtimes, run `./build.ps1` and open `app/iLink.exe`.
 
 ## Credits and licence
 

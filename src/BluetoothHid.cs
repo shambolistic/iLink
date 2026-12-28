@@ -258,6 +258,7 @@ internal sealed class BluetoothHid : IDisposable, IAsyncDisposable
         }
         return FailQueue();
     }
+    internal int PendingReports=>queue.Reader.Count;
     public bool SendKeyboard(IEnumerable<byte> keys) => Enqueue(false, HidReports.Keyboard(keys));
     private bool Enqueue(bool isMouse, byte[] value)
     {

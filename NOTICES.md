@@ -1,8 +1,8 @@
-# iLink 0.2.2 • component credits and source
+# iLink 0.3.0 • component credits and source
 
 Copyright © 2026 shambolistic for original iLink contributions. iLink is distributed under [GPL-3.0-only](LICENSE). The Windows viewer, setup guide, installer and integration code are part of iLink. Upstream components retain their own licences and credits.
 
-The [v0.2.2 release](https://github.com/shambolistic/iLink/releases/tag/v0.2.2) includes the matching iLink source archive. A copy is installed under `Source`. The build scripts fetch the pinned native runtime and copy the selected binaries unchanged. The following source locations and build files accompany the release.
+The [v0.3.0 release](https://github.com/shambolistic/iLink/releases/tag/v0.3.0) includes the matching iLink source archive. A copy is installed under `Source`. The build scripts fetch the pinned native runtime and copy the selected binaries unchanged. The following source locations and build files accompany the release.
 
 ## Input and viewer
 
@@ -21,3 +21,30 @@ The [v0.2.2 release](https://github.com/shambolistic/iLink/releases/tag/v0.2.2) 
 - [Inno Setup](https://jrsoftware.org/isinfo.php) by Jordan Russell and Martijn Laan. The setup engine licence is copied into the installed licenses directory.
 
 Apple, AirPlay and iPhone are trademarks of Apple Inc. Windows is a trademark of Microsoft.
+
+## Sharing
+
+- [ASP.NET Core](https://github.com/dotnet/aspnetcore/tree/v10.0.16) supplies the Kestrel HTTP server.
+- [QRCoder 1.10.0](https://www.nuget.org/packages/QRCoder/1.10.0) creates pairing codes locally.
+
+The MIT License (MIT)
+
+Copyright (c) 2013-2025 Raffael Herrmann
+Copyright (c) 2024-2025 Shane Krueger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

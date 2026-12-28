@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace ILink;
 
-internal enum Symbol { Sound, Silent, Bluetooth, Pointer, Pin, Expand, Settings, Stop, Start, Screens, Phone, Check, Keyboard, Info }
+internal enum Symbol { Sound, Silent, Bluetooth, Pointer, Pin, Expand, Settings, Stop, Start, Screens, Phone, Check, Keyboard, Info, Share }
 internal static class Style
 {
     internal static readonly Color Ground=Color.FromArgb(243,244,248), Ink=Color.FromArgb(29,29,32),
@@ -62,6 +62,9 @@ internal static class Style
             case Symbol.Keyboard:Box(1,5,22,14,2);
                 for(int i=0;i<5;i++)for(int j=0;j<2;j++)g.FillEllipse(b,4+i*3.5f,8+j*3,1.8f,1.8f);
                 g.DrawLine(p,8,15.5f,16,15.5f);break;
+            case Symbol.Share:
+                Lines(new(7,9),new(4,9),new(4,21),new(20,21),new(20,9),new(17,9));
+                Lines(new(8,6),new(12,2),new(16,6));g.DrawLine(p,12,2,12,15);break;
             case Symbol.Info:g.DrawEllipse(p,2,2,20,20);g.DrawLine(p,12,11,12,17);g.FillEllipse(b,10.8f,6,2.4f,2.4f);break;
         }
         g.Restore(state);

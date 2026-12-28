@@ -31,6 +31,7 @@ sealed partial class Viewer : Form, IMessageFilter
         AutoScaleMode=AutoScaleMode.None;
         Controls.AddRange([card,canvas,top,status,bezel]);
         InitFrame();
+        InitSharing();
         canvas.Resize+=(_,_)=>video.Refresh();
         canvas.Paint+=(_,_)=>video.Refresh();
         void Add(SoftButton b,string title,string hint,Symbol icon,Action action){
@@ -42,6 +43,7 @@ sealed partial class Viewer : Form, IMessageFilter
         Add(audio,"Sound on","Toggle iPhone audio",Symbol.Sound,()=>{video.ToggleSound();UpdateUi();});
         Add(pair,"Pairing","Show Bluetooth pairing steps or stop Bluetooth",Symbol.Bluetooth,BluetoothMenu);
         Add(control,"Control","Start or release control  ·  F8",Symbol.Pointer,Arm);
+        Add(share,"Share","Share files and text  ·  Drop files here  ·  Ctrl+V types into the phone",Symbol.Share,()=>ShowSharing());
         Add(phone,"Phone view","Show only the phone  ·  F10  ·  Esc to return",Symbol.Phone,TogglePhone);
         Add(pin,"Pin","Keep iLink on top",Symbol.Pin,()=>{TopMost=!TopMost;UpdateUi();});
         Add(full,"Full","Toggle full screen  ·  F11",Symbol.Expand,ToggleFull);
@@ -82,7 +84,7 @@ sealed partial class Viewer : Form, IMessageFilter
         void Place(SoftButton button,int width){
             button.SetBounds(x,(t-side)/2,width,side);x+=width+gap;
         }
-        Place(audio,side);Place(pair,side);Place(control,Px(110));
+        Place(audio,side);Place(pair,side);Place(control,Px(105));Place(share,side);
         x=Math.Max(x,w-Px(14)-5*side-4*gap);
         Place(phone,side);Place(pin,side);Place(full,side);Place(setup,side);Place(power,side);
     }
@@ -91,7 +93,7 @@ sealed partial class Viewer : Form, IMessageFilter
         busy=true;power.Enabled=false;
         try{
             Release();
-            if(video.Enabled){video.Stop();await StopBt();}
+            if(video.Enabled){sharing?.Close();video.Stop();await StopBt();}
             else{
                 appError="";video.Start(canvas.Handle);Tick();
                 if(hid==null&&!viewOnly&&guide==null)await StartBt();
@@ -247,6 +249,7 @@ sealed partial class Viewer : Form, IMessageFilter
     }
     bool CanSend=>armed&&ContainsFocus&&video.Live&&hid?.Ready==true&&generation==hid.SessionGeneration;
     void Release(){
+        typing?.Cancel();
         bool notify=armed||buttons!=0||pressed.Count>0;
         armed=false;pressed.Clear();buttons=0;
         if(canvas.Capture)canvas.Capture=false;
@@ -255,6 +258,7 @@ sealed partial class Viewer : Form, IMessageFilter
     void Pointer(MouseEventArgs e,int edge,int wheel=0){
         // A new press on the picture both takes control and starts the
         // original gesture. Never arm on hover, wheel or a stray release.
+        if(typing!=null&&edge>0){Release();return;}
         bool activate=!armed && edge>0 && e.Button==MouseButtons.Left;
         if(!armed&&!activate)return;
         var content=HidReports.FitVideo(canvas.ClientRectangle,video.Frame);
@@ -275,6 +279,14 @@ sealed partial class Viewer : Form, IMessageFilter
         var key=(Keys)m.WParam.ToInt32();
         bool down=m.Msg is 0x100 or 0x104;
         var data=(long)m.LParam;
+        if(typing!=null&&CanSend){
+            if(down&&key is not (Keys.ControlKey or Keys.V)){Release();UpdateUi();}
+            return true;
+        }
+        if(CanSend&&down&&key==Keys.V&&Control.ModifierKeys==Keys.Control){
+            if((data&(1L<<30))==0)PasteWindows();
+            return true;
+        }
         if((key==Keys.F10&&!fullscreen&&video.Live)||(key==Keys.Escape&&phoneOnly)){
             if(down&&(data&(1L<<30))==0)TogglePhone();
             return true;
@@ -297,7 +309,7 @@ sealed partial class Viewer : Form, IMessageFilter
             return;
         }
         closing=true;pairing?.Cancel();clock.Stop();Release();Application.RemoveMessageFilter(this);
-        CleanupTray();
+        sharing?.Close();CleanupTray();
         try{await StopBt();}finally{
             video.Dispose();clock.Dispose();hints.Dispose();closed=true;BeginInvoke(Close);
         }
